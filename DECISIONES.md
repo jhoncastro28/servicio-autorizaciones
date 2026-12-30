@@ -10,6 +10,7 @@ Inicio: 2026-12-30 16:51 · Fin de la Parte 1: 2026-12-30 17:26 · Fin: pendient
 | S-04 | La primera página del historial es la 0. | El contrato no indica desde dónde se cuenta. | Se resta 1 al recibir `pagina`. |
 | S-05 | Repetir una clave mientras la primera solicitud sigue en curso devuelve la autorización PENDIENTE. | Es la misma autorización y evita que el cliente espere. | La repetición tendría que esperar el resultado de la Agenda. |
 | S-06 | Después de un 503 también se consulta la referencia. | El contrato no aclara si la Agenda pudo registrar la reserva. | Se puede reintentar sin consultar. |
+| S-07 | Se aceptan fechas de servicio pasadas y futuras, sin límite. Para una fecha futura se supone que la póliza seguirá en su estado actual. | Las reglas se evalúan a la fecha de servicio, los datos de ejemplo tienen fechas pasadas y el contrato no define un motivo de rechazo por fecha. | Si producto fija un plazo, se agrega una regla con su propio motivo. Si solo se prohíben fechas pasadas, basta con validar el campo `fechaServicio`. |
 
 ## Decisiones
 ### D-01 Capas por paquete
@@ -62,6 +63,7 @@ Inicio: 2026-12-30 16:51 · Fin de la Parte 1: 2026-12-30 17:26 · Fin: pendient
 - **Contexto:** hay 3 entidades con operaciones sencillas, un historial paginado y un cupo que necesita bloqueo.
 - **Alternativas consideradas:**
   - JdbcClient: da control total del SQL, pero obliga a escribir a mano consultas, conversiones y paginación.
+  - Hibernate sin Spring Data: da más control sobre la sesión, pero obliga a escribir los repositorios.
 - **Decisión:** Spring Data JPA, con el esquema a cargo de Flyway.
 - **Por qué:** evita código repetitivo e incluye paginación y bloqueos.
 - **Consecuencias y trade-offs:** el SQL queda menos visible, así que hay que revisar el plan de la consulta del historial.
@@ -83,6 +85,7 @@ Inicio: 2026-12-30 16:51 · Fin de la Parte 1: 2026-12-30 17:26 · Fin: pendient
 - **Contexto:** los datos de ejemplo usan ids del 1 al 11 y la tabla tendrá 5,4 millones de filas.
 - **Alternativas consideradas:**
   - UUID: no se puede adivinar, pero ocupa el doble y no coincide con los datos de ejemplo.
+  - Id compuesto por afiliado y número: agrupa por afiliado, pero complica la URL `/autorizaciones/{id}` del contrato.
 - **Decisión:** `BIGINT` generado por la base de datos.
 - **Por qué:** encaja con los datos existentes y mantiene pequeño el índice.
 - **Consecuencias y trade-offs:** el id es predecible, así que el acceso depende del token y no de ocultar el id.
@@ -104,6 +107,7 @@ Inicio: 2026-12-30 16:51 · Fin de la Parte 1: 2026-12-30 17:26 · Fin: pendient
 - **Contexto:** producto agrega o ajusta reglas casi todos los meses.
 - **Alternativas consideradas:**
   - Un método con condicionales: es más corto, pero crece y se enreda con cada regla.
+  - Motor de reglas como Drools: permite cambiar reglas sin tocar Java, pero agrega un lenguaje y una herramienta que soporte tendría que aprender para solo tres reglas.
 - **Decisión:** patrón Strategy: cada regla implementa `ReglaCobertura`.
 - **Por qué:** se agrega una regla sin modificar las demás y cada una se prueba por separado.
 - **Consecuencias y trade-offs:** hay más archivos y el orden depende de `@Order`.
@@ -114,6 +118,7 @@ Inicio: 2026-12-30 16:51 · Fin de la Parte 1: 2026-12-30 17:26 · Fin: pendient
 - **Contexto:** una solicitud puede incumplir varias reglas y la respuesta lleva un solo motivo.
 - **Alternativas consideradas:**
   - Cupo primero: consultaría la base de datos aunque la póliza esté suspendida.
+  - Evaluar todas y devolver la lista de motivos: informa más, pero el contrato define un solo motivo.
 - **Decisión:** evaluar de lo general a lo específico y detenerse en el primer rechazo.
 - **Por qué:** el cupo, la única regla que consulta la base de datos, se evalúa solo si hace falta.
 - **Consecuencias y trade-offs:** el solicitante ve un motivo a la vez.
@@ -124,6 +129,7 @@ Inicio: 2026-12-30 16:51 · Fin de la Parte 1: 2026-12-30 17:26 · Fin: pendient
 - **Contexto:** una autorización PENDIENTE puede tener ya una reserva en la Agenda.
 - **Alternativas consideradas:**
   - No contarla: libera el cupo, pero se podría exceder si la reserva sí existía.
+  - Contarla solo durante un tiempo: libera el cupo después, pero hay que definir ese plazo y aún podría existir la reserva.
 - **Decisión:** CONFIRMADA y PENDIENTE consumen cupo; ANULADA y RECHAZADA no.
 - **Por qué:** garantiza que nunca se exceda el cupo anual.
 - **Consecuencias y trade-offs:** una PENDIENTE sin resolver retiene el cupo.
@@ -145,6 +151,7 @@ Inicio: 2026-12-30 16:51 · Fin de la Parte 1: 2026-12-30 17:26 · Fin: pendient
 - **Contexto:** la solicitud puede referirse a un afiliado o servicio que no está registrado.
 - **Alternativas consideradas:**
   - 404: es conocido, pero parece que no existe la URL.
+  - 400: es el error más general, pero no distingue una petición mal escrita de un dato que no existe.
 - **Decisión:** 422 al crear y 404 al consultar.
 - **Por qué:** al crear, la petición está bien escrita y lo que no es válido es el dato.
 - **Consecuencias y trade-offs:** estas solicitudes no se guardan, porque no hay a quién asociarlas.
@@ -155,7 +162,8 @@ Inicio: 2026-12-30 16:51 · Fin de la Parte 1: 2026-12-30 17:26 · Fin: pendient
 - **Contexto:** el historial debe responder en menos de 300 ms con 5,4 millones de autorizaciones.
 - **Alternativas consideradas:**
   - Incluir el total: es más completo, pero exige otra consulta para contar.
-- **Decisión:** página y tamaño, con un máximo de 100, e indicar si hay más resultados.
+  - Paginación por cursor: es más rápida en páginas lejanas, pero no usa los parámetros `pagina` y `tamano` del contrato.
+- **Decisión:** página y tamaño, con un máximo de 100, e indicar si hay más resultados. La página llega hasta 10.000.
 - **Por qué:** evita el conteo y limita cuánto puede pedir una sola petición.
 - **Consecuencias y trade-offs:** el cliente no sabe cuántas páginas hay en total.
 - **Dónde se ve:** `ConsultaAutorizaciones` y `PaginaHistorial`.
@@ -165,6 +173,7 @@ Inicio: 2026-12-30 16:51 · Fin de la Parte 1: 2026-12-30 17:26 · Fin: pendient
 - **Contexto:** los rechazos también se guardan y tienen id.
 - **Alternativas consideradas:**
   - 422 si se rechaza: se nota en el código HTTP, pero parece un error de la petición.
+  - 200 siempre: evita que un rechazo parezca una creación, pero no indica que se guardó un registro nuevo.
 - **Decisión:** responder 201 siempre que se guarde una decisión.
 - **Por qué:** el rechazo es un resultado del negocio, no un error.
 - **Consecuencias y trade-offs:** el cliente debe leer `estado` para conocer la decisión.
@@ -175,6 +184,7 @@ Inicio: 2026-12-30 16:51 · Fin de la Parte 1: 2026-12-30 17:26 · Fin: pendient
 - **Contexto:** hay dos perfiles, CLINICA y ASESOR, con un token fijo cada uno.
 - **Alternativas consideradas:**
   - Filtro propio sin librería: agrega menos dependencias, pero es fácil dejar un endpoint sin proteger.
+  - OAuth2 con un proveedor de identidad: identifica a cada persona y los tokens vencen, pero el enunciado pide no integrar proveedores reales.
 - **Decisión:** Spring Security con un filtro que convierte el token en un perfil.
 - **Por qué:** es una librería probada y toda ruta sin una regla queda bloqueada.
 - **Consecuencias y trade-offs:** hay más configuración; los tokens fijos no vencen ni identifican a una persona.
@@ -185,6 +195,7 @@ Inicio: 2026-12-30 16:51 · Fin de la Parte 1: 2026-12-30 17:26 · Fin: pendient
 - **Contexto:** ASESOR consulta autorizaciones, pero no puede ver el diagnóstico.
 - **Alternativas consideradas:**
   - Enmascararlo: mantiene la misma respuesta para todos, pero revela que el dato existe.
+  - Crear un endpoint por perfil: separa por completo las respuestas, pero duplica código y se sale de los tres endpoints pedidos.
 - **Decisión:** no incluir el campo en la respuesta.
 - **Por qué:** el dato no sale del servicio.
 - **Consecuencias y trade-offs:** la forma de la respuesta cambia según el perfil.
@@ -195,6 +206,7 @@ Inicio: 2026-12-30 16:51 · Fin de la Parte 1: 2026-12-30 17:26 · Fin: pendient
 - **Contexto:** el diagnóstico hace parte de la historia clínica.
 - **Alternativas consideradas:**
   - No cifrarlo: es más simple, pero lo vería quien acceda a la base o a una copia de seguridad.
+  - Cifrar solo el disco de la base: no cambia el código, pero no protege de quien consulta las tablas.
 - **Decisión:** guardarlo cifrado.
 - **Por qué:** quiero protegerlo también fuera de la API.
 - **Consecuencias y trade-offs:** no se puede buscar por diagnóstico en SQL y, si se pierde la clave, los datos no se recuperan. La rotación de claves queda pendiente.
@@ -205,6 +217,7 @@ Inicio: 2026-12-30 16:51 · Fin de la Parte 1: 2026-12-30 17:26 · Fin: pendient
 - **Contexto:** hay que elegir dónde se cifra el diagnóstico.
 - **Alternativas consideradas:**
   - `pgcrypto`: se resuelve en SQL, pero la clave viaja en las consultas y puede quedar en los registros de la base.
+  - AES-CBC en la aplicación: es conocido, pero no detecta alteraciones sin agregar otra verificación.
 - **Decisión:** AES-GCM con las librerías de Java y la clave en la configuración.
 - **Por qué:** la base nunca recibe la clave ni el texto original, y se detecta si alguien altera el dato.
 - **Consecuencias y trade-offs:** la aplicación administra la clave; las autorizaciones de ejemplo se cargan con una migración en Java.
@@ -215,6 +228,7 @@ Inicio: 2026-12-30 16:51 · Fin de la Parte 1: 2026-12-30 17:26 · Fin: pendient
 - **Contexto:** dos solicitudes con el mismo `Idempotency-Key` devuelven la misma autorización, pero no se indica qué pasa si el cuerpo cambia.
 - **Alternativas consideradas:**
   - Devolver la autorización original: es la lectura literal, pero el cliente creería que se procesó la solicitud nueva.
+  - Procesar la solicitud como nueva: atiende el cuerpo recibido, pero incumple que una clave devuelva la misma autorización.
 - **Decisión:** con el mismo cuerpo se devuelve la original; con otro cuerpo, 409.
 - **Por qué:** reutilizar una clave para otra solicitud es un error del cliente y conviene avisarlo.
 - **Consecuencias y trade-offs:** hay que comparar la solicitud con la autorización guardada.
@@ -225,6 +239,7 @@ Inicio: 2026-12-30 16:51 · Fin de la Parte 1: 2026-12-30 17:26 · Fin: pendient
 - **Contexto:** la Agenda puede tardar varios segundos. En el incidente del Validador se agotó el pool de conexiones.
 - **Alternativas consideradas:**
   - Una sola transacción: es más simple, pero retiene una conexión mientras responde la Agenda.
+  - Reservar en segundo plano con una cola: la petición responde de inmediato, pero el enunciado pide reservar durante la misma petición.
 - **Decisión:** guardar como PENDIENTE, llamar a la Agenda y actualizar en otra transacción.
 - **Por qué:** una Agenda lenta no deja sin conexiones a las consultas.
 - **Consecuencias y trade-offs:** son dos escrituras; si el servicio se detiene en medio, la autorización queda PENDIENTE.
@@ -235,9 +250,10 @@ Inicio: 2026-12-30 16:51 · Fin de la Parte 1: 2026-12-30 17:26 · Fin: pendient
 - **Contexto:** la Agenda registra la reserva al recibir la llamada, aunque responda tarde, y no reconoce referencias repetidas.
 - **Alternativas consideradas:**
   - Repetir la llamada directamente: es más rápido, pero puede crear dos reservas.
+  - No reintentar nunca: elimina el riesgo de duplicar, pero deja más autorizaciones PENDIENTE e incumple el reintento pedido.
 - **Decisión:** consultar la referencia después de cada intento sin respuesta. Si la consulta falla, no se reintenta.
 - **Por qué:** una autorización puede tener como máximo una reserva.
-- **Consecuencias y trade-offs:** hay más llamadas y, en el peor caso, la petición tarda cerca de 8 segundos.
+- **Consecuencias y trade-offs:** hay más llamadas y, en el peor caso, la petición tarda cerca de 8 segundos. Queda un caso límite: si una llamada se retrasa en la red y llega después de la consulta, la Agenda podría crear dos reservas. Evitarlo del todo exige que la Agenda rechace referencias repetidas.
 - **Dónde se ve:** `ReservaSegura` y `ReservaApiTest`.
 
 ### D-23 Reintento con código propio
@@ -245,6 +261,7 @@ Inicio: 2026-12-30 16:51 · Fin de la Parte 1: 2026-12-30 17:26 · Fin: pendient
 - **Contexto:** solo hay un reintento, con una consulta en medio.
 - **Alternativas consideradas:**
   - Resilience4j: ofrece más funciones, pero agrega una dependencia y su configuración.
+  - Spring Retry: reintenta con una anotación, pero la consulta entre intentos quedaría escondida en su configuración.
 - **Decisión:** un ciclo de dos intentos.
 - **Por qué:** el flujo completo se lee en una sola clase.
 - **Consecuencias y trade-offs:** no hay cortacircuitos si la Agenda falla durante mucho tiempo.
@@ -255,6 +272,7 @@ Inicio: 2026-12-30 16:51 · Fin de la Parte 1: 2026-12-30 17:26 · Fin: pendient
 - **Contexto:** la Agenda es de un tercero y debe simularse con una clase del proyecto.
 - **Alternativas consideradas:**
   - Una clase en memoria: es más corta, pero no prueba la comunicación ni los tiempos de espera.
+  - WireMock: simula HTTP con poco código, pero agrega una dependencia y el enunciado pide una clase del proyecto.
 - **Decisión:** una clase que atiende peticiones HTTP reales.
 - **Por qué:** permite comprobar el contrato y los tiempos de espera con el mismo cliente que usa el servicio.
 - **Consecuencias y trade-offs:** es más código y ocupa un puerto; el simulador refleja mi lectura del contrato, no a la Agenda real.
@@ -276,6 +294,7 @@ Inicio: 2026-12-30 16:51 · Fin de la Parte 1: 2026-12-30 17:26 · Fin: pendient
 - **Contexto:** el historial busca por afiliado y ordena por fecha entre 5,4 millones de autorizaciones.
 - **Alternativas consideradas:**
   - Índice solo por afiliado: ocupa menos, pero obliga a ordenar en cada consulta.
+  - Índice por afiliado y fecha, sin id: casi igual de bueno, pero la base debe ordenar las fechas repetidas.
 - **Decisión:** un índice con las mismas columnas y el mismo orden de la consulta.
 - **Por qué:** la base lee solo las filas de la página. En la consulta de prueba, el tiempo bajó de 1.060 ms sin índice a 0,5 ms.
 - **Consecuencias y trade-offs:** ocupa 235 MB con ese volumen y cada inserción debe actualizarlo.
@@ -286,6 +305,7 @@ Inicio: 2026-12-30 16:51 · Fin de la Parte 1: 2026-12-30 17:26 · Fin: pendient
 - **Contexto:** hay que medir el endpoint más exigido y demostrar que responde en menos de 300 ms.
 - **Alternativas consideradas:**
   - Script propio: no necesita herramientas, pero habría que calcular y validar los percentiles a mano.
+  - JMeter: es muy completo, pero su configuración en XML es difícil de leer y revisar en el repositorio.
 - **Decisión:** k6 en Docker, con las metas dentro del script.
 - **Por qué:** mantiene una carga constante, calcula percentiles y falla si no se cumple la meta.
 - **Consecuencias y trade-offs:** la primera vez descarga una imagen.
@@ -296,6 +316,7 @@ Inicio: 2026-12-30 16:51 · Fin de la Parte 1: 2026-12-30 17:26 · Fin: pendient
 - **Contexto:** el servicio empieza con todas las autorizaciones del Validador.
 - **Alternativas consideradas:**
   - Repartirlas por igual: es más simple, pero oculta el caso de un afiliado con mucho historial.
+  - Usar solo unos miles de filas: es inmediato, pero no mostraría un problema de volumen como el del incidente.
 - **Decisión:** 5,4 millones de filas, con 5.000 de un solo afiliado, en una base aparte.
 - **Por qué:** mide el volumen real y también un caso extremo.
 - **Consecuencias y trade-offs:** la generación tarda unos 4 minutos y ocupa más de 1 GB.
@@ -306,10 +327,44 @@ Inicio: 2026-12-30 16:51 · Fin de la Parte 1: 2026-12-30 17:26 · Fin: pendient
 - **Contexto:** el Validador atendía 18 peticiones por segundo en un día normal.
 - **Alternativas consideradas:**
   - 18 por segundo: representa la carga actual, pero no muestra si hay margen.
+  - Aumentar la carga hasta que falle: encuentra el límite, pero toma más tiempo y en un portátil el resultado dice poco de producción.
 - **Decisión:** 50 por segundo, con un p95 menor a 300 ms.
 - **Por qué:** es casi el triple de la carga conocida.
 - **Consecuencias y trade-offs:** se mide después de un calentamiento de 40 segundos: recién iniciado, el servicio responde más lento y no cumple la meta.
 - **Dónde se ve:** `carga/historial.js` y el README.
+
+### D-30 Java 21 con Spring Boot 4.2
+- **Tema:** stack
+- **Contexto:** el enunciado exige Java con Spring Boot, pero no indica versiones.
+- **Alternativas consideradas:**
+  - Java 25: es la versión LTS más reciente, pero es menos probable que quien evalúa la tenga instalada.
+  - Java 17: está muy extendida, pero no incluye los hilos virtuales ni la comparación de patrones en `switch` que usa el proyecto.
+- **Decisión:** Java 21 y la versión actual de Spring Boot.
+- **Por qué:** es una versión LTS, y las dos funciones que uso simplifican el simulador y el resultado de la reserva.
+- **Consecuencias y trade-offs:** habrá que pasar a Java 25 más adelante para extender el soporte.
+- **Dónde se ve:** `pom.xml`, `AgendaSimulada` y `RegistroAutorizaciones`.
+
+### D-31 Git flow con commits convencionales
+- **Tema:** proceso
+- **Contexto:** la historia de commits se revisa y debe mostrar el avance paso a paso.
+- **Alternativas consideradas:**
+  - Trabajar solo en `main`: es más rápido, pero mezcla avances sin terminar con la versión entregada.
+  - GitHub flow: usa menos ramas, pero no separa la integración de la publicación.
+- **Decisión:** `main`, `develop`, una rama `feature/*` por tema y una rama `release/*`, con mensajes `tipo: descripción`.
+- **Por qué:** cada parte se puede revisar por separado y `main` solo recibe una versión comprobada.
+- **Consecuencias y trade-offs:** hay más ramas y uniones de las que necesita una sola persona.
+- **Dónde se ve:** la historia del repositorio.
+
+### D-32 Errores con formato Problem Details
+- **Tema:** diseño
+- **Contexto:** el contrato define las respuestas correctas, pero no la forma de los errores.
+- **Alternativas consideradas:**
+  - Formato propio: se adapta a gusto, pero cada cliente tendría que aprenderlo.
+  - Respuesta por defecto de Spring Boot: no requiere código, pero no indica qué campo falló.
+- **Decisión:** el estándar RFC 9457, con la lista de campos no válidos.
+- **Por qué:** Spring lo incluye y permite explicar el error sin devolver el valor recibido, que podría ser el diagnóstico.
+- **Consecuencias y trade-offs:** los 401 y 403 los responde Spring Security y no usan este formato.
+- **Dónde se ve:** `ManejadorErrores`.
 
 ## Pruebas
 
