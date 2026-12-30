@@ -10,7 +10,7 @@
 	</parent>
 	<groupId>com.amparosalud</groupId>
 	<artifactId>servicio-autorizaciones</artifactId>
-	<version>1.0.0</version>
+	<version>1.0.1</version>
 	<name>autorizaciones</name>
 	<description>Servicio de autorizaciones</description>
 	<properties>
