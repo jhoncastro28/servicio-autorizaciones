@@ -1,4 +1,4 @@
-# Registro de decisiones — DS-BE-20261228-f2nn
+# Registro de decisiones - DS-BE-20261228-f2nn
 Inicio: 2026-12-30 16:51 · Fin de la Parte 1: 2026-12-30 17:26 · Fin: pendiente
 
 ## Supuestos
@@ -270,6 +270,46 @@ Inicio: 2026-12-30 16:51 · Fin de la Parte 1: 2026-12-30 17:26 · Fin: pendient
 - **Por qué:** el enunciado termina el flujo en PENDIENTE, y automatizarlo con prisa arriesga la regla de una sola reserva.
 - **Consecuencias y trade-offs:** soporte debe revisarlas a mano.
 - **Dónde se ve:** `ReservaSegura` devuelve `SinRespuesta`.
+
+### D-26 Índice por afiliado, fecha e id
+- **Tema:** rendimiento
+- **Contexto:** el historial busca por afiliado y ordena por fecha entre 5,4 millones de autorizaciones.
+- **Alternativas consideradas:**
+  - Índice solo por afiliado: ocupa menos, pero obliga a ordenar en cada consulta.
+- **Decisión:** un índice con las mismas columnas y el mismo orden de la consulta.
+- **Por qué:** la base lee solo las filas de la página. En la consulta de prueba, el tiempo bajó de 1.060 ms sin índice a 0,5 ms.
+- **Consecuencias y trade-offs:** ocupa 235 MB con ese volumen y cada inserción debe actualizarlo.
+- **Dónde se ve:** `V4__agregar_indice_historial.sql`.
+
+### D-27 k6 para la prueba de carga
+- **Tema:** pruebas
+- **Contexto:** hay que medir el endpoint más exigido y demostrar que responde en menos de 300 ms.
+- **Alternativas consideradas:**
+  - Script propio: no necesita herramientas, pero habría que calcular y validar los percentiles a mano.
+- **Decisión:** k6 en Docker, con las metas dentro del script.
+- **Por qué:** mantiene una carga constante, calcula percentiles y falla si no se cumple la meta.
+- **Consecuencias y trade-offs:** la primera vez descarga una imagen.
+- **Dónde se ve:** `carga/historial.js`.
+
+### D-28 Datos de carga con un afiliado muy grande
+- **Tema:** pruebas
+- **Contexto:** el servicio empieza con todas las autorizaciones del Validador.
+- **Alternativas consideradas:**
+  - Repartirlas por igual: es más simple, pero oculta el caso de un afiliado con mucho historial.
+- **Decisión:** 5,4 millones de filas, con 5.000 de un solo afiliado, en una base aparte.
+- **Por qué:** mide el volumen real y también un caso extremo.
+- **Consecuencias y trade-offs:** la generación tarda unos 4 minutos y ocupa más de 1 GB.
+- **Dónde se ve:** `carga/generar_autorizaciones.sql`.
+
+### D-29 Medir con 50 peticiones por segundo
+- **Tema:** rendimiento
+- **Contexto:** el Validador atendía 18 peticiones por segundo en un día normal.
+- **Alternativas consideradas:**
+  - 18 por segundo: representa la carga actual, pero no muestra si hay margen.
+- **Decisión:** 50 por segundo, con un p95 menor a 300 ms.
+- **Por qué:** es casi el triple de la carga conocida.
+- **Consecuencias y trade-offs:** se mide después de un calentamiento de 40 segundos: recién iniciado, el servicio responde más lento y no cumple la meta.
+- **Dónde se ve:** `carga/historial.js` y el README.
 
 ## Lo que dejé fuera y por qué
 - **Resolver las PENDIENTE automáticamente:** ver D-25.
