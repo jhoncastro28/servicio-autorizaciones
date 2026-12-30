@@ -94,8 +94,8 @@ Inicio: 2026-12-30 16:51 · Fin de la Parte 1: 2026-12-30 17:26 · Fin: pendient
   - Clase Java al iniciar: es flexible, pero agrega código y debe evitar duplicados.
 - **Decisión:** un script de Flyway en una carpeta aparte.
 - **Por qué:** se cargan solos y se pueden desactivar por configuración.
-- **Consecuencias y trade-offs:** hay que configurar `spring.flyway.locations` en producción.
-- **Dónde se ve:** `db/datos-ejemplo` y `application.properties`.
+- **Consecuencias y trade-offs:** en producción hay que definir `DATOS_EJEMPLO=false`.
+- **Dónde se ve:** `db/datos-ejemplo` y `ConfiguracionDatosEjemplo`.
 
 ### D-09 Una clase por regla de cobertura
 - **Tema:** patrón
@@ -167,6 +167,46 @@ Inicio: 2026-12-30 16:51 · Fin de la Parte 1: 2026-12-30 17:26 · Fin: pendient
 - **Por qué:** el rechazo es un resultado del negocio, no un error.
 - **Consecuencias y trade-offs:** el cliente debe leer `estado` para conocer la decisión.
 - **Dónde se ve:** `AutorizacionController`.
+
+### D-16 Spring Security para validar los tokens
+- **Tema:** seguridad
+- **Contexto:** hay dos perfiles, CLINICA y ASESOR, con un token fijo cada uno.
+- **Alternativas consideradas:**
+  - Filtro propio sin librería: agrega menos dependencias, pero es fácil dejar un endpoint sin proteger.
+- **Decisión:** Spring Security con un filtro que convierte el token en un perfil.
+- **Por qué:** es una librería probada y toda ruta sin una regla queda bloqueada.
+- **Consecuencias y trade-offs:** hay más configuración; los tokens fijos no vencen ni identifican a una persona.
+- **Dónde se ve:** `ConfiguracionSeguridad` y `FiltroToken`.
+
+### D-17 Omitir el diagnóstico para ASESOR
+- **Tema:** seguridad
+- **Contexto:** ASESOR consulta autorizaciones, pero no puede ver el diagnóstico.
+- **Alternativas consideradas:**
+  - Enmascararlo: mantiene la misma respuesta para todos, pero revela que el dato existe.
+- **Decisión:** no incluir el campo en la respuesta.
+- **Por qué:** el dato no sale del servicio.
+- **Consecuencias y trade-offs:** la forma de la respuesta cambia según el perfil.
+- **Dónde se ve:** `DetalleAutorizacion` y `SeguridadApiTest`.
+
+### D-18 Cifrar el diagnóstico en la base de datos
+- **Tema:** seguridad
+- **Contexto:** el diagnóstico hace parte de la historia clínica.
+- **Alternativas consideradas:**
+  - No cifrarlo: es más simple, pero lo vería quien acceda a la base o a una copia de seguridad.
+- **Decisión:** guardarlo cifrado.
+- **Por qué:** quiero protegerlo también fuera de la API.
+- **Consecuencias y trade-offs:** no se puede buscar por diagnóstico en SQL y, si se pierde la clave, los datos no se recuperan. La rotación de claves queda pendiente.
+- **Dónde se ve:** `CifradorDiagnostico` y `V2__ampliar_diagnostico_cifrado.sql`.
+
+### D-19 Cifrar en la aplicación con AES-GCM
+- **Tema:** seguridad
+- **Contexto:** hay que elegir dónde se cifra el diagnóstico.
+- **Alternativas consideradas:**
+  - `pgcrypto`: se resuelve en SQL, pero la clave viaja en las consultas y puede quedar en los registros de la base.
+- **Decisión:** AES-GCM con las librerías de Java y la clave en la configuración.
+- **Por qué:** la base nunca recibe la clave ni el texto original, y se detecta si alguien altera el dato.
+- **Consecuencias y trade-offs:** la aplicación administra la clave; las autorizaciones de ejemplo se cargan con una migración en Java.
+- **Dónde se ve:** `CifradorDiagnostico` y `AutorizacionesEjemplo`.
 
 ## Lo que dejé fuera y por qué
 
