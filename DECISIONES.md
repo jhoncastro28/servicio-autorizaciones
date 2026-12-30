@@ -4,6 +4,7 @@ Inicio: 2026-12-30 16:51 · Fin de la Parte 1: pendiente · Fin: pendiente
 ## Supuestos
 | # | Supuesto | Por qué lo asumí | Qué cambiaría si es falso |
 |---|---|---|---|
+| S-01 | La autorización 11 se rechazó por CARENCIA. | Los datos no traen el motivo; la póliza llevaba 9 días y el servicio exige 30. | Se corrige el motivo de esa fila en los datos de ejemplo. |
 
 ## Decisiones
 ### D-01 Capas por paquete
@@ -50,6 +51,48 @@ Inicio: 2026-12-30 16:51 · Fin de la Parte 1: pendiente · Fin: pendiente
 - **Por qué:** es lo más práctico para este ejercicio y para quien lo evalúa: no hay que instalar Maven.
 - **Consecuencias y trade-offs:** agrego tres archivos al repositorio y la primera ejecución necesita internet.
 - **Dónde se ve:** `mvnw`, `mvnw.cmd` y `.mvn/wrapper`.
+
+### D-05 Spring Data JPA
+- **Tema:** stack
+- **Contexto:** hay 3 entidades con operaciones sencillas, un historial paginado y un cupo que necesita bloqueo.
+- **Alternativas consideradas:**
+  - JdbcClient: da control total del SQL, pero obliga a escribir a mano consultas, conversiones y paginación.
+- **Decisión:** Spring Data JPA, con el esquema a cargo de Flyway.
+- **Por qué:** evita código repetitivo e incluye paginación y bloqueos.
+- **Consecuencias y trade-offs:** el SQL queda menos visible, así que hay que revisar el plan de la consulta del historial.
+- **Dónde se ve:** `pom.xml` y `application.properties`.
+
+### D-06 Testcontainers para las pruebas de integración
+- **Tema:** pruebas
+- **Contexto:** el bloqueo del cupo y las restricciones únicas dependen del motor de base de datos.
+- **Alternativas consideradas:**
+  - H2 en pruebas: es rápida, pero se comporta distinto a PostgreSQL y puede ocultar errores.
+  - PostgreSQL de desarrollo: no agrega nada, pero las pruebas ensuciarían los datos.
+- **Decisión:** un PostgreSQL desechable con Testcontainers.
+- **Por qué:** las pruebas usan el mismo motor que el servicio y validan también las migraciones.
+- **Consecuencias y trade-offs:** las pruebas necesitan Docker y tardan más en arrancar.
+- **Dónde se ve:** `ContenedorPostgres`.
+
+### D-07 Identificador numérico consecutivo
+- **Tema:** datos
+- **Contexto:** los datos de ejemplo usan ids del 1 al 11 y la tabla tendrá 5,4 millones de filas.
+- **Alternativas consideradas:**
+  - UUID: no se puede adivinar, pero ocupa el doble y no coincide con los datos de ejemplo.
+- **Decisión:** `BIGINT` generado por la base de datos.
+- **Por qué:** encaja con los datos existentes y mantiene pequeño el índice.
+- **Consecuencias y trade-offs:** el id es predecible, así que el acceso depende del token y no de ocultar el id.
+- **Dónde se ve:** `V1__crear_tablas.sql` y `Autorizacion`.
+
+### D-08 Datos de ejemplo separados del esquema
+- **Tema:** datos
+- **Contexto:** los datos de ejemplo se cargan al iniciar, pero no deben llegar a producción.
+- **Alternativas consideradas:**
+  - Junto al esquema: es lo más simple, pero llegarían a todos los ambientes.
+  - Clase Java al iniciar: es flexible, pero agrega código y debe evitar duplicados.
+- **Decisión:** un script de Flyway en una carpeta aparte.
+- **Por qué:** se cargan solos y se pueden desactivar por configuración.
+- **Consecuencias y trade-offs:** hay que configurar `spring.flyway.locations` en producción.
+- **Dónde se ve:** `db/datos-ejemplo` y `application.properties`.
 
 ## Lo que dejé fuera y por qué
 
