@@ -4,6 +4,7 @@ import java.time.LocalDate;
 
 import com.amparosalud.autorizaciones.dominio.Afiliado;
 import com.amparosalud.autorizaciones.dominio.Autorizacion;
+import com.amparosalud.autorizaciones.dominio.Diagnostico;
 import com.amparosalud.autorizaciones.dominio.EstadoAutorizacion;
 import com.amparosalud.autorizaciones.dominio.MotivoRechazo;
 import com.amparosalud.autorizaciones.dominio.Servicio;
@@ -36,7 +37,7 @@ public class ServicioAutorizaciones {
 
 	@Transactional
 	public Autorizacion solicitar(String idAfiliado, String codigoServicio, LocalDate fechaServicio,
-			String diagnostico) {
+			Diagnostico diagnostico) {
 		Servicio servicio = servicios.findById(codigoServicio)
 			.orElseThrow(() -> new DatoNoValidoException("El servicio no existe"));
 		// El bloqueo evita que dos solicitudes simultáneas tomen el último cupo

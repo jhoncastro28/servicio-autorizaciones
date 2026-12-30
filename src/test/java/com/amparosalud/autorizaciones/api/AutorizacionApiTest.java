@@ -31,7 +31,7 @@ class AutorizacionApiTest {
 		MvcTestResult respuesta = solicitar("AF-14", "CIR-CAT", "2026-12-30", "H25.1");
 
 		assertThat(respuesta).hasStatus(201).bodyJson().extractingPath("$.estado").isEqualTo("CONFIRMADA");
-		assertThat(mvc.get().uri(respuesta.getResponse().getHeader("Location"))).hasStatusOk()
+		assertThat(consultar(respuesta.getResponse().getHeader("Location"))).hasStatusOk()
 			.bodyJson().extractingPath("$.codigoServicio").isEqualTo("CIR-CAT");
 	}
 
@@ -40,7 +40,7 @@ class AutorizacionApiTest {
 		MvcTestResult respuesta = solicitar("AF-15", "TER-RES", "2026-12-30", "J44.9");
 
 		assertThat(respuesta).hasStatus(201).bodyJson().extractingPath("$.motivo").isEqualTo("CUPO_AGOTADO");
-		assertThat(mvc.get().uri(respuesta.getResponse().getHeader("Location"))).hasStatusOk()
+		assertThat(consultar(respuesta.getResponse().getHeader("Location"))).hasStatusOk()
 			.bodyJson().extractingPath("$.estado").isEqualTo("RECHAZADA");
 	}
 
@@ -59,15 +59,15 @@ class AutorizacionApiTest {
 
 	@Test
 	void elHistorialVaDeLaFechaMasRecienteALaMasAntigua() {
-		assertThat(mvc.get().uri(HISTORIAL_AF_11)).hasStatusOk()
+		assertThat(consultar(HISTORIAL_AF_11)).hasStatusOk()
 			.bodyJson().extractingPath("$.autorizaciones[*].id").asArray().containsExactly(8, 3, 2, 1);
 	}
 
 	@Test
 	void elHistorialSePagina() {
-		assertThat(mvc.get().uri(HISTORIAL_AF_11 + "?pagina=0&tamano=3"))
+		assertThat(consultar(HISTORIAL_AF_11 + "?pagina=0&tamano=3"))
 			.bodyJson().extractingPath("$.hayMas").isEqualTo(true);
-		assertThat(mvc.get().uri(HISTORIAL_AF_11 + "?pagina=1&tamano=3"))
+		assertThat(consultar(HISTORIAL_AF_11 + "?pagina=1&tamano=3"))
 			.bodyJson().isLenientlyEqualTo("{\"autorizaciones\":[{\"id\":1}],\"hayMas\":false}");
 	}
 
@@ -78,13 +78,18 @@ class AutorizacionApiTest {
 			"/v1/afiliados/AF-11/autorizaciones?tamano=101, 400",
 			"/v1/afiliados/AF-11/autorizaciones?pagina=-1, 400" })
 	void rechazaConsultasNoValidas(String uri, int estado) {
-		assertThat(mvc.get().uri(uri)).hasStatus(estado);
+		assertThat(consultar(uri)).hasStatus(estado);
 	}
 
 	private MvcTestResult solicitar(String afiliado, String servicio, String fecha, String diagnostico) {
-		return mvc.post().uri("/v1/autorizaciones").contentType(MediaType.APPLICATION_JSON).content("""
+		return mvc.post().uri("/v1/autorizaciones").header("Authorization", "Bearer clinica-de-prueba")
+			.contentType(MediaType.APPLICATION_JSON).content("""
 				{"idAfiliado":"%s","codigoServicio":"%s","fechaServicio":"%s","diagnostico":"%s"}
 				""".formatted(afiliado, servicio, fecha, diagnostico)).exchange();
+	}
+
+	private MvcTestResult consultar(String uri) {
+		return mvc.get().uri(uri).header("Authorization", "Bearer clinica-de-prueba").exchange();
 	}
 
 }

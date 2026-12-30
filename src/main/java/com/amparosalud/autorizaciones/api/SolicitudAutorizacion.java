@@ -13,4 +13,10 @@ public record SolicitudAutorizacion(
 		@NotNull LocalDate fechaServicio,
 		@NotNull @Pattern(regexp = "[A-Z][0-9][0-9A-Z](\\.[0-9A-Z]{1,4})?",
 				message = "debe ser un código CIE-10") String diagnostico) {
+
+	@Override
+	public String toString() {
+		return "SolicitudAutorizacion[idAfiliado=%s, codigoServicio=%s]".formatted(idAfiliado, codigoServicio);
+	}
+
 }

@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.time.LocalDate;
 
 import com.amparosalud.autorizaciones.dominio.Autorizacion;
+import com.amparosalud.autorizaciones.dominio.Diagnostico;
 import com.amparosalud.autorizaciones.dominio.EstadoAutorizacion;
 import com.amparosalud.autorizaciones.dominio.MotivoRechazo;
 import com.amparosalud.autorizaciones.dominio.reglas.EvaluadorCobertura;
@@ -54,7 +55,7 @@ class CoberturaConDatosEjemploTest {
 	@Test
 	void unaAutorizacionPendienteConsumeCupo() {
 		LocalDate fecha = LocalDate.of(2026, 12, 30);
-		autorizaciones.save(new Autorizacion("AF-14", "CIR-CAT", fecha, "H25.1", EstadoAutorizacion.PENDIENTE, null));
+		autorizaciones.save(new Autorizacion("AF-14", "CIR-CAT", fecha, new Diagnostico("H25.1"), EstadoAutorizacion.PENDIENTE, null));
 
 		assertThat(evaluar("AF-14", "CIR-CAT", fecha)).isEqualTo(MotivoRechazo.CUPO_AGOTADO);
 	}
