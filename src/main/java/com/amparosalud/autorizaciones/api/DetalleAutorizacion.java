@@ -11,7 +11,7 @@ public record DetalleAutorizacion(Long id, String idAfiliado, String codigoServi
 
 	static DetalleAutorizacion de(Autorizacion a) {
 		return new DetalleAutorizacion(a.getId(), a.getIdAfiliado(), a.getCodigoServicio(), a.getFechaServicio(),
-				a.getDiagnostico(), a.getEstado(), a.getMotivo());
+				a.getDiagnostico().codigo(), a.getEstado(), a.getMotivo());
 	}
 
 }

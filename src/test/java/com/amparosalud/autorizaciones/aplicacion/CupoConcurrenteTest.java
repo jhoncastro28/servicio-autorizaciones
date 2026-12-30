@@ -13,6 +13,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
 import com.amparosalud.autorizaciones.ContenedorPostgres;
+import com.amparosalud.autorizaciones.dominio.Diagnostico;
 import com.amparosalud.autorizaciones.dominio.EstadoAutorizacion;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -50,7 +51,7 @@ class CupoConcurrenteTest {
 		CyclicBarrier salida = new CyclicBarrier(SOLICITUDES);
 		Callable<EstadoAutorizacion> solicitud = () -> {
 			salida.await();
-			return servicio.solicitar("AF-CONC", "CIR-CAT", LocalDate.of(2026, 12, 30), "H25.1").getEstado();
+			return servicio.solicitar("AF-CONC", "CIR-CAT", LocalDate.of(2026, 12, 30), new Diagnostico("H25.1")).getEstado();
 		};
 
 		List<EstadoAutorizacion> estados = new ArrayList<>();

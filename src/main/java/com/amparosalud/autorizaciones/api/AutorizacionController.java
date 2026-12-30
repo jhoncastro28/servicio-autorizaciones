@@ -5,6 +5,7 @@ import java.net.URI;
 import com.amparosalud.autorizaciones.aplicacion.ConsultaAutorizaciones;
 import com.amparosalud.autorizaciones.aplicacion.ServicioAutorizaciones;
 import com.amparosalud.autorizaciones.dominio.Autorizacion;
+import com.amparosalud.autorizaciones.dominio.Diagnostico;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -33,7 +34,7 @@ public class AutorizacionController {
 	@PostMapping("/autorizaciones")
 	ResponseEntity<ResultadoAutorizacion> solicitar(@Valid @RequestBody SolicitudAutorizacion solicitud) {
 		Autorizacion autorizacion = servicio.solicitar(solicitud.idAfiliado(), solicitud.codigoServicio(),
-				solicitud.fechaServicio(), solicitud.diagnostico());
+				solicitud.fechaServicio(), new Diagnostico(solicitud.diagnostico()));
 		return ResponseEntity.created(URI.create("/v1/autorizaciones/" + autorizacion.getId()))
 			.body(ResultadoAutorizacion.de(autorizacion));
 	}

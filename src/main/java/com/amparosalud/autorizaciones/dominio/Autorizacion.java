@@ -21,7 +21,7 @@ public class Autorizacion {
 
 	private LocalDate fechaServicio;
 
-	private String diagnostico;
+	private Diagnostico diagnostico;
 
 	@Enumerated(EnumType.STRING)
 	private EstadoAutorizacion estado;
@@ -32,7 +32,7 @@ public class Autorizacion {
 	protected Autorizacion() {
 	}
 
-	public Autorizacion(String idAfiliado, String codigoServicio, LocalDate fechaServicio, String diagnostico, EstadoAutorizacion estado, MotivoRechazo motivo) {
+	public Autorizacion(String idAfiliado, String codigoServicio, LocalDate fechaServicio, Diagnostico diagnostico, EstadoAutorizacion estado, MotivoRechazo motivo) {
 		this.idAfiliado = idAfiliado;
 		this.codigoServicio = codigoServicio;
 		this.fechaServicio = fechaServicio;
@@ -57,7 +57,7 @@ public class Autorizacion {
 		return fechaServicio;
 	}
 
-	public String getDiagnostico() {
+	public Diagnostico getDiagnostico() {
 		return diagnostico;
 	}
 

@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.time.LocalDate;
 
 import com.amparosalud.autorizaciones.dominio.Autorizacion;
+import com.amparosalud.autorizaciones.dominio.Diagnostico;
 import com.amparosalud.autorizaciones.dominio.EstadoAutorizacion;
 import com.amparosalud.autorizaciones.dominio.MotivoRechazo;
 import com.amparosalud.autorizaciones.infraestructura.AfiliadoRepository;
@@ -42,7 +43,7 @@ class DatosEjemploTest {
 	@Test
 	void lasAutorizacionesNuevasContinuanLaNumeracion() {
 		Autorizacion nueva = autorizaciones.saveAndFlush(new Autorizacion("AF-14", "CON-ESP",
-				LocalDate.of(2026, 12, 30), "I10", EstadoAutorizacion.CONFIRMADA, null));
+				LocalDate.of(2026, 12, 30), new Diagnostico("I10"), EstadoAutorizacion.CONFIRMADA, null));
 
 		assertThat(nueva.getId()).isGreaterThan(11L);
 	}
