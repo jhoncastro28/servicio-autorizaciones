@@ -1,0 +1,72 @@
+package com.amparosalud.autorizaciones.dominio;
+
+import java.time.LocalDate;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+
+@Entity
+public class Autorizacion {
+
+	@Id
+	@GeneratedValue(strategy = GenerationType.IDENTITY)
+	private Long id;
+
+	private String idAfiliado;
+
+	private String codigoServicio;
+
+	private LocalDate fechaServicio;
+
+	private String diagnostico;
+
+	@Enumerated(EnumType.STRING)
+	private EstadoAutorizacion estado;
+
+	@Enumerated(EnumType.STRING)
+	private MotivoRechazo motivo;
+
+	protected Autorizacion() {
+	}
+
+	public Autorizacion(String idAfiliado, String codigoServicio, LocalDate fechaServicio, String diagnostico, EstadoAutorizacion estado, MotivoRechazo motivo) {
+		this.idAfiliado = idAfiliado;
+		this.codigoServicio = codigoServicio;
+		this.fechaServicio = fechaServicio;
+		this.diagnostico = diagnostico;
+		this.estado = estado;
+		this.motivo = motivo;
+	}
+
+	public Long getId() {
+		return id;
+	}
+
+	public String getIdAfiliado() {
+		return idAfiliado;
+	}
+
+	public String getCodigoServicio() {
+		return codigoServicio;
+	}
+
+	public LocalDate getFechaServicio() {
+		return fechaServicio;
+	}
+
+	public String getDiagnostico() {
+		return diagnostico;
+	}
+
+	public EstadoAutorizacion getEstado() {
+		return estado;
+	}
+
+	public MotivoRechazo getMotivo() {
+		return motivo;
+	}
+
+}
