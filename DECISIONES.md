@@ -385,6 +385,40 @@ Inicio: 2026-12-30 16:51 · Fin de la Parte 1: 2026-12-30 17:26 · Fin: 2026-12-
 - **La creación de autorizaciones bajo carga:** prioricé el historial, que es el endpoint más exigido.
 - **Una detención del servicio durante la reserva:** la autorización quedaría PENDIENTE, un caso descrito en `RIESGOS.md`.
 
+## Uso de IA
+
+Durante las dos horas de la prueba usé Claude como herramienta de apoyo. Yo definí la forma de trabajo, tomé las decisiones y autoricé los commits.
+
+### Qué hice yo
+- Definí la metodología: git flow, commits convencionales, pequeños, y mi autorización antes de guardar cada avance.
+- Elegí entre las alternativas de arquitectura, datos, seguridad, integración y pruebas.
+- Pedí una revisión completa antes de publicar e indiqué qué corregir.
+
+### Para qué usé Claude
+- Escribir el código, las pruebas y los documentos según esas decisiones.
+- Organizar las ramas y los commits con las reglas que definí.
+- Ejecutar las pruebas y las mediciones.
+
+### Qué incorporé y cómo se validó
+Incorporé el código, las pruebas y los documentos generados, después de estas comprobaciones:
+- 68 pruebas automatizadas y una ejecución desde un clon limpio.
+- Peticiones al servicio en ejecución.
+- `EXPLAIN` y una prueba de carga con 5,4 millones de filas.
+- Los pasos de la guía de extensión, ejecutados en una copia.
+
+La corrección de Oracle no se ejecutó, porque no tengo una base con esos datos.
+
+### Qué corregí, adapté o descarté
+| Propuesta de Claude o resultado | Qué pasó |
+|---|---|
+| Base de datos H2 | La descarté y elegí PostgreSQL con Docker (D-02) |
+| No cifrar el diagnóstico | La descarté y pedí cifrarlo (D-18) |
+| Primera prueba de carga | No cumplió la meta porque Java recién iniciaba; se agregó un calentamiento y se documentó |
+| Error 500 con una página muy grande | Apareció en la revisión final y pedí corregirlo |
+| Decisiones con una sola alternativa | Pedí completarlas en la revisión final |
+
+No usé datos reales. Las credenciales locales se generaron al azar y no están en el repositorio.
+
 ## Lo que dejé fuera y por qué
 - **Resolver las PENDIENTE automáticamente:** ver D-25.
 - **Rotar la clave de cifrado:** exige guardar la versión de la clave con cada dato; no alcanzaba el tiempo.
