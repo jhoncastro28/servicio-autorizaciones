@@ -1,6 +1,7 @@
 package com.amparosalud.autorizaciones.infraestructura;
 
 import java.time.LocalDate;
+import java.util.Optional;
 
 import com.amparosalud.autorizaciones.dominio.Autorizacion;
 import com.amparosalud.autorizaciones.dominio.reglas.ConsumoCupo;
@@ -12,6 +13,8 @@ import org.springframework.data.jpa.repository.Query;
 public interface AutorizacionRepository extends JpaRepository<Autorizacion, Long>, ConsumoCupo {
 
 	Slice<Autorizacion> findByIdAfiliado(String idAfiliado, Pageable pagina);
+
+	Optional<Autorizacion> findByClaveIdempotencia(String claveIdempotencia);
 
 	@Override
 	@Query("""

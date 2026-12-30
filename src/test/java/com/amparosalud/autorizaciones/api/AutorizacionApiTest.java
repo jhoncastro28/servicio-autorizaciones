@@ -2,7 +2,9 @@ package com.amparosalud.autorizaciones.api;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.amparosalud.autorizaciones.ContenedorPostgres;
+import java.util.UUID;
+
+import com.amparosalud.autorizaciones.EntornoPrueba;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -17,7 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 @SpringBootTest
 @AutoConfigureMockMvc
-@Import(ContenedorPostgres.class)
+@Import(EntornoPrueba.class)
 @Transactional
 class AutorizacionApiTest {
 
@@ -83,6 +85,7 @@ class AutorizacionApiTest {
 
 	private MvcTestResult solicitar(String afiliado, String servicio, String fecha, String diagnostico) {
 		return mvc.post().uri("/v1/autorizaciones").header("Authorization", "Bearer clinica-de-prueba")
+			.header("Idempotency-Key", UUID.randomUUID().toString())
 			.contentType(MediaType.APPLICATION_JSON).content("""
 				{"idAfiliado":"%s","codigoServicio":"%s","fechaServicio":"%s","diagnostico":"%s"}
 				""".formatted(afiliado, servicio, fecha, diagnostico)).exchange();
