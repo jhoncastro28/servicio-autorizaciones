@@ -18,7 +18,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.transaction.annotation.Transactional;
 
 @SpringBootTest
-@Import(ContenedorPostgres.class)
+@Import(EntornoPrueba.class)
 @Transactional
 class DatosEjemploTest {
 
@@ -42,7 +42,7 @@ class DatosEjemploTest {
 
 	@Test
 	void lasAutorizacionesNuevasContinuanLaNumeracion() {
-		Autorizacion nueva = autorizaciones.saveAndFlush(new Autorizacion("AF-14", "CON-ESP",
+		Autorizacion nueva = autorizaciones.saveAndFlush(new Autorizacion(null, "AF-14", "CON-ESP",
 				LocalDate.of(2026, 12, 30), new Diagnostico("I10"), EstadoAutorizacion.CONFIRMADA, null));
 
 		assertThat(nueva.getId()).isGreaterThan(11L);

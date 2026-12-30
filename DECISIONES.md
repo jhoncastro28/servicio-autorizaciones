@@ -8,6 +8,8 @@ Inicio: 2026-12-30 16:51 · Fin de la Parte 1: 2026-12-30 17:26 · Fin: pendient
 | S-02 | Un servicio anterior al inicio de la póliza se rechaza por CARENCIA. | No han transcurrido los días exigidos y los rechazos deben guardarse. | Se agrega una regla con su propio motivo. |
 | S-03 | El servicio queda cubierto el mismo día en que se cumple la carencia. | El glosario habla de días que deben haber transcurrido. | Cambia la comparación en `ReglaCarencia`. |
 | S-04 | La primera página del historial es la 0. | El contrato no indica desde dónde se cuenta. | Se resta 1 al recibir `pagina`. |
+| S-05 | Repetir una clave mientras la primera solicitud sigue en curso devuelve la autorización PENDIENTE. | Es la misma autorización y evita que el cliente espere. | La repetición tendría que esperar el resultado de la Agenda. |
+| S-06 | Después de un 503 también se consulta la referencia. | El contrato no aclara si la Agenda pudo registrar la reserva. | Se puede reintentar sin consultar. |
 
 ## Decisiones
 ### D-01 Capas por paquete
@@ -74,7 +76,7 @@ Inicio: 2026-12-30 16:51 · Fin de la Parte 1: 2026-12-30 17:26 · Fin: pendient
 - **Decisión:** un PostgreSQL desechable con Testcontainers.
 - **Por qué:** las pruebas usan el mismo motor que el servicio y validan también las migraciones.
 - **Consecuencias y trade-offs:** las pruebas necesitan Docker y tardan más en arrancar.
-- **Dónde se ve:** `ContenedorPostgres`.
+- **Dónde se ve:** `EntornoPrueba`.
 
 ### D-07 Identificador numérico consecutivo
 - **Tema:** datos
@@ -208,6 +210,69 @@ Inicio: 2026-12-30 16:51 · Fin de la Parte 1: 2026-12-30 17:26 · Fin: pendient
 - **Consecuencias y trade-offs:** la aplicación administra la clave; las autorizaciones de ejemplo se cargan con una migración en Java.
 - **Dónde se ve:** `CifradorDiagnostico` y `AutorizacionesEjemplo`.
 
+### D-20 409 si la clave de idempotencia se repite con otro cuerpo
+- **Tema:** diseño
+- **Contexto:** dos solicitudes con el mismo `Idempotency-Key` devuelven la misma autorización, pero no se indica qué pasa si el cuerpo cambia.
+- **Alternativas consideradas:**
+  - Devolver la autorización original: es la lectura literal, pero el cliente creería que se procesó la solicitud nueva.
+- **Decisión:** con el mismo cuerpo se devuelve la original; con otro cuerpo, 409.
+- **Por qué:** reutilizar una clave para otra solicitud es un error del cliente y conviene avisarlo.
+- **Consecuencias y trade-offs:** hay que comparar la solicitud con la autorización guardada.
+- **Dónde se ve:** `RegistroAutorizaciones` y la restricción única de `V3__agregar_idempotencia_y_reserva.sql`.
+
+### D-21 Llamar a la Agenda sin una transacción abierta
+- **Tema:** arquitectura
+- **Contexto:** la Agenda puede tardar varios segundos. En el incidente del Validador se agotó el pool de conexiones.
+- **Alternativas consideradas:**
+  - Una sola transacción: es más simple, pero retiene una conexión mientras responde la Agenda.
+- **Decisión:** guardar como PENDIENTE, llamar a la Agenda y actualizar en otra transacción.
+- **Por qué:** una Agenda lenta no deja sin conexiones a las consultas.
+- **Consecuencias y trade-offs:** son dos escrituras; si el servicio se detiene en medio, la autorización queda PENDIENTE.
+- **Dónde se ve:** `ServicioAutorizaciones` y `RegistroAutorizaciones`.
+
+### D-22 Consultar por referencia antes de reintentar
+- **Tema:** patrón
+- **Contexto:** la Agenda registra la reserva al recibir la llamada, aunque responda tarde, y no reconoce referencias repetidas.
+- **Alternativas consideradas:**
+  - Repetir la llamada directamente: es más rápido, pero puede crear dos reservas.
+- **Decisión:** consultar la referencia después de cada intento sin respuesta. Si la consulta falla, no se reintenta.
+- **Por qué:** una autorización puede tener como máximo una reserva.
+- **Consecuencias y trade-offs:** hay más llamadas y, en el peor caso, la petición tarda cerca de 8 segundos.
+- **Dónde se ve:** `ReservaSegura` y `ReservaApiTest`.
+
+### D-23 Reintento con código propio
+- **Tema:** diseño
+- **Contexto:** solo hay un reintento, con una consulta en medio.
+- **Alternativas consideradas:**
+  - Resilience4j: ofrece más funciones, pero agrega una dependencia y su configuración.
+- **Decisión:** un ciclo de dos intentos.
+- **Por qué:** el flujo completo se lee en una sola clase.
+- **Consecuencias y trade-offs:** no hay cortacircuitos si la Agenda falla durante mucho tiempo.
+- **Dónde se ve:** `ReservaSegura`.
+
+### D-24 Agenda simulada sobre HTTP
+- **Tema:** pruebas
+- **Contexto:** la Agenda es de un tercero y debe simularse con una clase del proyecto.
+- **Alternativas consideradas:**
+  - Una clase en memoria: es más corta, pero no prueba la comunicación ni los tiempos de espera.
+- **Decisión:** una clase que atiende peticiones HTTP reales.
+- **Por qué:** permite comprobar el contrato y los tiempos de espera con el mismo cliente que usa el servicio.
+- **Consecuencias y trade-offs:** es más código y ocupa un puerto; el simulador refleja mi lectura del contrato, no a la Agenda real.
+- **Dónde se ve:** `AgendaSimulada` y `ContratoAgendaTest`.
+
+### D-25 No resolver las PENDIENTE automáticamente
+- **Tema:** operación
+- **Contexto:** si la Agenda no responde, la autorización queda PENDIENTE y retiene cupo.
+- **Alternativas consideradas:**
+  - Tarea periódica: las corrige sola, pero debe evitar duplicar reservas de solicitudes en curso.
+  - Resolverla al repetir la clave: requiere poco código, pero depende de que el cliente insista.
+- **Decisión:** dejarlo fuera del alcance.
+- **Por qué:** el enunciado termina el flujo en PENDIENTE, y automatizarlo con prisa arriesga la regla de una sola reserva.
+- **Consecuencias y trade-offs:** soporte debe revisarlas a mano.
+- **Dónde se ve:** `ReservaSegura` devuelve `SinRespuesta`.
+
 ## Lo que dejé fuera y por qué
+- **Resolver las PENDIENTE automáticamente:** ver D-25.
 
 ## Si tuviera más tiempo
+- Una tarea que consulte por referencia las PENDIENTE con varios minutos de antigüedad: si la reserva existe, las confirma; si no, las deja para revisión.

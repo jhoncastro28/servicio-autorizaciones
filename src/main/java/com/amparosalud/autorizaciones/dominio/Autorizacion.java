@@ -15,6 +15,8 @@ public class Autorizacion {
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
 	private Long id;
 
+	private String claveIdempotencia;
+
 	private String idAfiliado;
 
 	private String codigoServicio;
@@ -29,16 +31,38 @@ public class Autorizacion {
 	@Enumerated(EnumType.STRING)
 	private MotivoRechazo motivo;
 
+	private String numeroReserva;
+
 	protected Autorizacion() {
 	}
 
-	public Autorizacion(String idAfiliado, String codigoServicio, LocalDate fechaServicio, Diagnostico diagnostico, EstadoAutorizacion estado, MotivoRechazo motivo) {
+	public Autorizacion(String claveIdempotencia, String idAfiliado, String codigoServicio, LocalDate fechaServicio,
+			Diagnostico diagnostico, EstadoAutorizacion estado, MotivoRechazo motivo) {
+		this.claveIdempotencia = claveIdempotencia;
 		this.idAfiliado = idAfiliado;
 		this.codigoServicio = codigoServicio;
 		this.fechaServicio = fechaServicio;
 		this.diagnostico = diagnostico;
 		this.estado = estado;
 		this.motivo = motivo;
+	}
+
+	public void confirmar(String numeroReserva) {
+		exigirPendiente();
+		this.estado = EstadoAutorizacion.CONFIRMADA;
+		this.numeroReserva = numeroReserva;
+	}
+
+	public void rechazar(MotivoRechazo motivo) {
+		exigirPendiente();
+		this.estado = EstadoAutorizacion.RECHAZADA;
+		this.motivo = motivo;
+	}
+
+	private void exigirPendiente() {
+		if (estado != EstadoAutorizacion.PENDIENTE) {
+			throw new IllegalStateException("La autorización %d ya tiene una decisión".formatted(id));
+		}
 	}
 
 	public Long getId() {
@@ -67,6 +91,10 @@ public class Autorizacion {
 
 	public MotivoRechazo getMotivo() {
 		return motivo;
+	}
+
+	public String getNumeroReserva() {
+		return numeroReserva;
 	}
 
 }

@@ -1,54 +1,46 @@
 package com.amparosalud.autorizaciones.aplicacion;
 
-import java.time.LocalDate;
-
-import com.amparosalud.autorizaciones.dominio.Afiliado;
+import com.amparosalud.autorizaciones.aplicacion.Agenda.SolicitudReserva;
+import com.amparosalud.autorizaciones.aplicacion.RegistroAutorizaciones.Registro;
 import com.amparosalud.autorizaciones.dominio.Autorizacion;
-import com.amparosalud.autorizaciones.dominio.Diagnostico;
 import com.amparosalud.autorizaciones.dominio.EstadoAutorizacion;
-import com.amparosalud.autorizaciones.dominio.MotivoRechazo;
-import com.amparosalud.autorizaciones.dominio.Servicio;
-import com.amparosalud.autorizaciones.dominio.reglas.EvaluadorCobertura;
-import com.amparosalud.autorizaciones.dominio.reglas.SolicitudCobertura;
-import com.amparosalud.autorizaciones.infraestructura.AfiliadoRepository;
-import com.amparosalud.autorizaciones.infraestructura.AutorizacionRepository;
-import com.amparosalud.autorizaciones.infraestructura.ServicioRepository;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
+/**
+ * No es transaccional a propósito: mientras se espera a la Agenda no debe haber una conexión a la base ocupada.
+ */
 @Service
 public class ServicioAutorizaciones {
 
-	private final AfiliadoRepository afiliados;
+	private final RegistroAutorizaciones registro;
 
-	private final ServicioRepository servicios;
+	private final ReservaSegura reserva;
 
-	private final AutorizacionRepository autorizaciones;
-
-	private final EvaluadorCobertura evaluador;
-
-	public ServicioAutorizaciones(AfiliadoRepository afiliados, ServicioRepository servicios,
-			AutorizacionRepository autorizaciones, EvaluadorCobertura evaluador) {
-		this.afiliados = afiliados;
-		this.servicios = servicios;
-		this.autorizaciones = autorizaciones;
-		this.evaluador = evaluador;
+	ServicioAutorizaciones(RegistroAutorizaciones registro, ReservaSegura reserva) {
+		this.registro = registro;
+		this.reserva = reserva;
 	}
 
-	@Transactional
-	public Autorizacion solicitar(String idAfiliado, String codigoServicio, LocalDate fechaServicio,
-			Diagnostico diagnostico) {
-		Servicio servicio = servicios.findById(codigoServicio)
-			.orElseThrow(() -> new DatoNoValidoException("El servicio no existe"));
-		// El bloqueo evita que dos solicitudes simultáneas tomen el último cupo
-		Afiliado afiliado = afiliados.buscarYBloquear(idAfiliado)
-			.orElseThrow(() -> new DatoNoValidoException("El afiliado no existe"));
+	public Autorizacion solicitar(NuevaSolicitud solicitud) {
+		Registro registrada = registrar(solicitud);
+		Autorizacion autorizacion = registrada.autorizacion();
+		if (!registrada.nueva() || autorizacion.getEstado() != EstadoAutorizacion.PENDIENTE) {
+			return autorizacion;
+		}
+		ResultadoReserva resultado = reserva.reservar(new SolicitudReserva("AUT-" + autorizacion.getId(),
+				autorizacion.getCodigoServicio(), autorizacion.getIdAfiliado(), autorizacion.getFechaServicio()));
+		return registro.aplicar(autorizacion.getId(), resultado);
+	}
 
-		MotivoRechazo motivo = evaluador.evaluar(new SolicitudCobertura(afiliado, servicio, fechaServicio))
-			.orElse(null);
-		EstadoAutorizacion estado = motivo == null ? EstadoAutorizacion.CONFIRMADA : EstadoAutorizacion.RECHAZADA;
-		return autorizaciones
-			.save(new Autorizacion(idAfiliado, codigoServicio, fechaServicio, diagnostico, estado, motivo));
+	private Registro registrar(NuevaSolicitud solicitud) {
+		try {
+			return registro.registrar(solicitud);
+		}
+		catch (DataIntegrityViolationException error) {
+			// El bloqueo es por afiliado: solo otro afiliado pudo guardar la misma clave a la vez
+			throw new ClaveReutilizadaException();
+		}
 	}
 
 }

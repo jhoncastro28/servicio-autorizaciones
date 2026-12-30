@@ -6,13 +6,14 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
-import com.amparosalud.autorizaciones.ContenedorPostgres;
+import com.amparosalud.autorizaciones.EntornoPrueba;
 import com.amparosalud.autorizaciones.dominio.Diagnostico;
 import com.amparosalud.autorizaciones.dominio.EstadoAutorizacion;
 import org.junit.jupiter.api.AfterEach;
@@ -24,7 +25,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 @SpringBootTest
-@Import(ContenedorPostgres.class)
+@Import(EntornoPrueba.class)
 class CupoConcurrenteTest {
 
 	private static final int SOLICITUDES = 8;
@@ -51,7 +52,8 @@ class CupoConcurrenteTest {
 		CyclicBarrier salida = new CyclicBarrier(SOLICITUDES);
 		Callable<EstadoAutorizacion> solicitud = () -> {
 			salida.await();
-			return servicio.solicitar("AF-CONC", "CIR-CAT", LocalDate.of(2026, 12, 30), new Diagnostico("H25.1")).getEstado();
+			return servicio.solicitar(new NuevaSolicitud(UUID.randomUUID().toString(), "AF-CONC", "CIR-CAT",
+					LocalDate.of(2026, 12, 30), new Diagnostico("H25.1"))).getEstado();
 		};
 
 		List<EstadoAutorizacion> estados = new ArrayList<>();

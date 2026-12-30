@@ -22,7 +22,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.transaction.annotation.Transactional;
 
 @SpringBootTest
-@Import(ContenedorPostgres.class)
+@Import(EntornoPrueba.class)
 @Transactional
 class CoberturaConDatosEjemploTest {
 
@@ -55,7 +55,7 @@ class CoberturaConDatosEjemploTest {
 	@Test
 	void unaAutorizacionPendienteConsumeCupo() {
 		LocalDate fecha = LocalDate.of(2026, 12, 30);
-		autorizaciones.save(new Autorizacion("AF-14", "CIR-CAT", fecha, new Diagnostico("H25.1"), EstadoAutorizacion.PENDIENTE, null));
+		autorizaciones.save(new Autorizacion(null, "AF-14", "CIR-CAT", fecha, new Diagnostico("H25.1"), EstadoAutorizacion.PENDIENTE, null));
 
 		assertThat(evaluar("AF-14", "CIR-CAT", fecha)).isEqualTo(MotivoRechazo.CUPO_AGOTADO);
 	}
