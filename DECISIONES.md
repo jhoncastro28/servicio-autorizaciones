@@ -5,6 +5,8 @@ Inicio: 2026-12-30 16:51 · Fin de la Parte 1: pendiente · Fin: pendiente
 | # | Supuesto | Por qué lo asumí | Qué cambiaría si es falso |
 |---|---|---|---|
 | S-01 | La autorización 11 se rechazó por CARENCIA. | Los datos no traen el motivo; la póliza llevaba 9 días y el servicio exige 30. | Se corrige el motivo de esa fila en los datos de ejemplo. |
+| S-02 | Un servicio anterior al inicio de la póliza se rechaza por CARENCIA. | No han transcurrido los días exigidos y los rechazos deben guardarse. | Se agrega una regla con su propio motivo. |
+| S-03 | El servicio queda cubierto el mismo día en que se cumple la carencia. | El glosario habla de días que deben haber transcurrido. | Cambia la comparación en `ReglaCarencia`. |
 
 ## Decisiones
 ### D-01 Capas por paquete
@@ -93,6 +95,36 @@ Inicio: 2026-12-30 16:51 · Fin de la Parte 1: pendiente · Fin: pendiente
 - **Por qué:** se cargan solos y se pueden desactivar por configuración.
 - **Consecuencias y trade-offs:** hay que configurar `spring.flyway.locations` en producción.
 - **Dónde se ve:** `db/datos-ejemplo` y `application.properties`.
+
+### D-09 Una clase por regla de cobertura
+- **Tema:** patrón
+- **Contexto:** producto agrega o ajusta reglas casi todos los meses.
+- **Alternativas consideradas:**
+  - Un método con condicionales: es más corto, pero crece y se enreda con cada regla.
+- **Decisión:** patrón Strategy: cada regla implementa `ReglaCobertura`.
+- **Por qué:** se agrega una regla sin modificar las demás y cada una se prueba por separado.
+- **Consecuencias y trade-offs:** hay más archivos y el orden depende de `@Order`.
+- **Dónde se ve:** `dominio/reglas`.
+
+### D-10 Orden de las reglas: póliza, carencia y cupo
+- **Tema:** diseño
+- **Contexto:** una solicitud puede incumplir varias reglas y la respuesta lleva un solo motivo.
+- **Alternativas consideradas:**
+  - Cupo primero: consultaría la base de datos aunque la póliza esté suspendida.
+- **Decisión:** evaluar de lo general a lo específico y detenerse en el primer rechazo.
+- **Por qué:** el cupo, la única regla que consulta la base de datos, se evalúa solo si hace falta.
+- **Consecuencias y trade-offs:** el solicitante ve un motivo a la vez.
+- **Dónde se ve:** `EvaluadorCobertura` y el `@Order` de cada regla.
+
+### D-11 PENDIENTE consume cupo
+- **Tema:** diseño
+- **Contexto:** una autorización PENDIENTE puede tener ya una reserva en la Agenda.
+- **Alternativas consideradas:**
+  - No contarla: libera el cupo, pero se podría exceder si la reserva sí existía.
+- **Decisión:** CONFIRMADA y PENDIENTE consumen cupo; ANULADA y RECHAZADA no.
+- **Por qué:** garantiza que nunca se exceda el cupo anual.
+- **Consecuencias y trade-offs:** una PENDIENTE sin resolver retiene el cupo.
+- **Dónde se ve:** `AutorizacionRepository.contar`.
 
 ## Lo que dejé fuera y por qué
 
