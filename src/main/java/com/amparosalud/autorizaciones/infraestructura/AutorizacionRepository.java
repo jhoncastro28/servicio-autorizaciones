@@ -4,10 +4,14 @@ import java.time.LocalDate;
 
 import com.amparosalud.autorizaciones.dominio.Autorizacion;
 import com.amparosalud.autorizaciones.dominio.reglas.ConsumoCupo;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Slice;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 
 public interface AutorizacionRepository extends JpaRepository<Autorizacion, Long>, ConsumoCupo {
+
+	Slice<Autorizacion> findByIdAfiliado(String idAfiliado, Pageable pagina);
 
 	@Override
 	@Query("""
