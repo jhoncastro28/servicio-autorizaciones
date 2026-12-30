@@ -311,8 +311,31 @@ Inicio: 2026-12-30 16:51 · Fin de la Parte 1: 2026-12-30 17:26 · Fin: pendient
 - **Consecuencias y trade-offs:** se mide después de un calentamiento de 40 segundos: recién iniciado, el servicio responde más lento y no cumple la meta.
 - **Dónde se ve:** `carga/historial.js` y el README.
 
+## Pruebas
+
+### Qué probé
+| Qué | Cómo |
+|---|---|
+| Reglas de cobertura, anualidad y cifrado | Pruebas unitarias, con los días límite y una póliza del 29 de febrero |
+| Endpoints, errores y permisos por perfil | Pruebas de integración con PostgreSQL real |
+| El diagnóstico no llega a los registros ni queda legible en la base | Prueba de integración que revisa la salida y la tabla |
+| Último cupo con 8 solicitudes simultáneas | Prueba de concurrencia; comprobé que falla si se quita el bloqueo |
+| Una sola reserva ante respuestas lentas, 503 y claves repetidas | Pruebas de integración con la Agenda simulada |
+| Lo que se envía a la Agenda y el manejo de 201, 422 y 503 | Prueba de contrato |
+| Historial con 5,4 millones de filas | Prueba de carga con k6 y revisión del plan de la consulta |
+
+### Qué no probé y por qué
+- **La Agenda real:** no está disponible; el simulador refleja el contrato del enunciado.
+- **La corrección en Oracle:** no tengo una base Oracle con esos datos. `INCIDENTE.md` explica cómo comprobarla.
+- **La creación de autorizaciones bajo carga:** prioricé el historial, que es el endpoint más exigido.
+- **Una detención del servicio durante la reserva:** la autorización quedaría PENDIENTE, un caso descrito en `RIESGOS.md`.
+
 ## Lo que dejé fuera y por qué
 - **Resolver las PENDIENTE automáticamente:** ver D-25.
+- **Rotar la clave de cifrado:** exige guardar la versión de la clave con cada dato; no alcanzaba el tiempo.
+- **Migrar los datos del Validador:** el enunciado no la pide. Habría que cifrar los diagnósticos al cargarlos.
 
 ## Si tuviera más tiempo
 - Una tarea que consulte por referencia las PENDIENTE con varios minutos de antigüedad: si la reserva existe, las confirma; si no, las deja para revisión.
+- Un cortacircuitos para no esperar a la Agenda cuando esté caída.
+- Tokens con vencimiento emitidos por un proveedor de identidad.
