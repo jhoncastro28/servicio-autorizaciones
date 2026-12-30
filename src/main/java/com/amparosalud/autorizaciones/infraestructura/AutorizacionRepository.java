@@ -1,7 +1,21 @@
 package com.amparosalud.autorizaciones.infraestructura;
 
-import com.amparosalud.autorizaciones.dominio.Autorizacion;
-import org.springframework.data.jpa.repository.JpaRepository;
+import java.time.LocalDate;
 
-public interface AutorizacionRepository extends JpaRepository<Autorizacion, Long> {
+import com.amparosalud.autorizaciones.dominio.Autorizacion;
+import com.amparosalud.autorizaciones.dominio.reglas.ConsumoCupo;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+
+public interface AutorizacionRepository extends JpaRepository<Autorizacion, Long>, ConsumoCupo {
+
+	@Override
+	@Query("""
+			select count(a) from Autorizacion a
+			where a.idAfiliado = :idAfiliado and a.codigoServicio = :codigoServicio
+			and a.fechaServicio >= :desde and a.fechaServicio < :hasta
+			and a.estado in (CONFIRMADA, PENDIENTE)
+			""")
+	long contar(String idAfiliado, String codigoServicio, LocalDate desde, LocalDate hasta);
+
 }
