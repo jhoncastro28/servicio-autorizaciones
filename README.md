@@ -61,7 +61,9 @@ Todas las peticiones llevan el encabezado `Authorization: Bearer <token>`:
 
 El historial acepta `pagina` (desde 0) y `tamano` (de 1 a 100; por defecto, 20).
 
-Cuerpo de ejemplo para crear una autorización:
+Para crear una autorización también es obligatorio el encabezado `Idempotency-Key`. Repetir la misma clave con el mismo cuerpo devuelve la autorización original; con otro cuerpo responde 409.
+
+Cuerpo de ejemplo:
 
 ```json
 {
@@ -70,4 +72,14 @@ Cuerpo de ejemplo para crear una autorización:
   "fechaServicio": "2026-12-30",
   "diagnostico": "H25.1"
 }
+```
+
+## Agenda de Prestadores
+
+Por defecto el servicio usa `AgendaSimulada`, que atiende en el puerto 9090 y responde lento cerca del 5 % de las veces. Para usar otra Agenda, define `AGENDA_SIMULADA=false` y `AGENDA_URL`.
+
+La prueba de contrato es `ContratoAgendaTest`:
+
+```bash
+./mvnw test -Dtest=ContratoAgendaTest
 ```
