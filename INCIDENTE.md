@@ -97,6 +97,8 @@ Como mejora adicional, este índice evita el ordenamiento:
 CREATE INDEX ix_aut_documento_fecha ON autorizacion (documento, fecha_servicio DESC) ONLINE;
 ```
 
+`ONLINE` permite crear el índice sin bloquear las escrituras, pero solo existe en Oracle Enterprise Edition, y el registro no indica qué edición usa el Validador. En Standard Edition lo crearía sin `ONLINE`, en una ventana de mantenimiento.
+
 ### Cómo comprobaría que quedó bien
 
 En un ambiente de pruebas con 5.400.000 filas:

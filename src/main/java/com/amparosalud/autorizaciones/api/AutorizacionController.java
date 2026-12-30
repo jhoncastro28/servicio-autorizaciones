@@ -54,7 +54,7 @@ public class AutorizacionController {
 
 	@GetMapping("/afiliados/{idAfiliado}/autorizaciones")
 	PaginaHistorial historial(@PathVariable String idAfiliado,
-			@RequestParam(defaultValue = "0") @Min(0) int pagina,
+			@RequestParam(defaultValue = "0") @Min(0) @Max(10_000) int pagina,
 			@RequestParam(defaultValue = "20") @Min(1) @Max(100) int tamano, Authentication autenticacion) {
 		return PaginaHistorial.de(consulta.historial(idAfiliado, pagina, tamano),
 				Perfil.CLINICA.corresponde(autenticacion));
