@@ -6,10 +6,12 @@ import com.amparosalud.autorizaciones.aplicacion.ConsultaAutorizaciones;
 import com.amparosalud.autorizaciones.aplicacion.ServicioAutorizaciones;
 import com.amparosalud.autorizaciones.dominio.Autorizacion;
 import com.amparosalud.autorizaciones.dominio.Diagnostico;
+import com.amparosalud.autorizaciones.infraestructura.seguridad.Perfil;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -40,15 +42,16 @@ public class AutorizacionController {
 	}
 
 	@GetMapping("/autorizaciones/{id}")
-	DetalleAutorizacion detalle(@PathVariable long id) {
-		return DetalleAutorizacion.de(consulta.porId(id));
+	DetalleAutorizacion detalle(@PathVariable long id, Authentication autenticacion) {
+		return DetalleAutorizacion.de(consulta.porId(id), Perfil.CLINICA.corresponde(autenticacion));
 	}
 
 	@GetMapping("/afiliados/{idAfiliado}/autorizaciones")
 	PaginaHistorial historial(@PathVariable String idAfiliado,
 			@RequestParam(defaultValue = "0") @Min(0) int pagina,
-			@RequestParam(defaultValue = "20") @Min(1) @Max(100) int tamano) {
-		return PaginaHistorial.de(consulta.historial(idAfiliado, pagina, tamano));
+			@RequestParam(defaultValue = "20") @Min(1) @Max(100) int tamano, Authentication autenticacion) {
+		return PaginaHistorial.de(consulta.historial(idAfiliado, pagina, tamano),
+				Perfil.CLINICA.corresponde(autenticacion));
 	}
 
 }
