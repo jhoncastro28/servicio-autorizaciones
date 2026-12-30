@@ -59,7 +59,7 @@ Todas las peticiones llevan el encabezado `Authorization: Bearer <token>`:
 | CLINICA | `TOKEN_CLINICA` | Crea y consulta, con diagnóstico |
 | ASESOR | `TOKEN_ASESOR` | Solo consulta, sin diagnóstico |
 
-El historial acepta `pagina` (desde 0) y `tamano` (de 1 a 100; por defecto, 20).
+El historial acepta `pagina` (de 0 a 10.000) y `tamano` (de 1 a 100; por defecto, 20).
 
 Para crear una autorización también es obligatorio el encabezado `Idempotency-Key`. Repetir la misma clave con el mismo cuerpo devuelve la autorización original; con otro cuerpo responde 409.
 

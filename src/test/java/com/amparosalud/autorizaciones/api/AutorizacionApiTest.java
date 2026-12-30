@@ -78,6 +78,7 @@ class AutorizacionApiTest {
 			"/v1/autorizaciones/999999999, 404",
 			"/v1/afiliados/AF-99/autorizaciones, 404",
 			"/v1/afiliados/AF-11/autorizaciones?tamano=101, 400",
+			"/v1/afiliados/AF-11/autorizaciones?pagina=10001, 400",
 			"/v1/afiliados/AF-11/autorizaciones?pagina=-1, 400" })
 	void rechazaConsultasNoValidas(String uri, int estado) {
 		assertThat(consultar(uri)).hasStatus(estado);
