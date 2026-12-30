@@ -1,5 +1,5 @@
 # Registro de decisiones — DS-BE-20261228-f2nn
-Inicio: 2026-12-30 16:51 · Fin de la Parte 1: pendiente · Fin: pendiente
+Inicio: 2026-12-30 16:51 · Fin de la Parte 1: 2026-12-30 17:26 · Fin: pendiente
 
 ## Supuestos
 | # | Supuesto | Por qué lo asumí | Qué cambiaría si es falso |
@@ -7,6 +7,7 @@ Inicio: 2026-12-30 16:51 · Fin de la Parte 1: pendiente · Fin: pendiente
 | S-01 | La autorización 11 se rechazó por CARENCIA. | Los datos no traen el motivo; la póliza llevaba 9 días y el servicio exige 30. | Se corrige el motivo de esa fila en los datos de ejemplo. |
 | S-02 | Un servicio anterior al inicio de la póliza se rechaza por CARENCIA. | No han transcurrido los días exigidos y los rechazos deben guardarse. | Se agrega una regla con su propio motivo. |
 | S-03 | El servicio queda cubierto el mismo día en que se cumple la carencia. | El glosario habla de días que deben haber transcurrido. | Cambia la comparación en `ReglaCarencia`. |
+| S-04 | La primera página del historial es la 0. | El contrato no indica desde dónde se cuenta. | Se resta 1 al recibir `pagina`. |
 
 ## Decisiones
 ### D-01 Capas por paquete
@@ -125,6 +126,47 @@ Inicio: 2026-12-30 16:51 · Fin de la Parte 1: pendiente · Fin: pendiente
 - **Por qué:** garantiza que nunca se exceda el cupo anual.
 - **Consecuencias y trade-offs:** una PENDIENTE sin resolver retiene el cupo.
 - **Dónde se ve:** `AutorizacionRepository.contar`.
+
+### D-12 Bloqueo del afiliado para respetar el cupo
+- **Tema:** datos
+- **Contexto:** dos solicitudes simultáneas podrían tomar el último cupo.
+- **Alternativas consideradas:**
+  - Transacción serializable: evita el bloqueo explícito, pero obliga a reintentar los conflictos.
+  - No controlarlo: es más simple, pero permite exceder el cupo.
+- **Decisión:** bloquear la fila del afiliado mientras se evalúa y se guarda la solicitud.
+- **Por qué:** es simple y solo hace esperar a las solicitudes del mismo afiliado.
+- **Consecuencias y trade-offs:** las solicitudes de un afiliado se atienden de a una.
+- **Dónde se ve:** `AfiliadoRepository.buscarYBloquear` y `CupoConcurrenteTest`.
+
+### D-13 422 si el afiliado o el servicio no existen
+- **Tema:** diseño
+- **Contexto:** la solicitud puede referirse a un afiliado o servicio que no está registrado.
+- **Alternativas consideradas:**
+  - 404: es conocido, pero parece que no existe la URL.
+- **Decisión:** 422 al crear y 404 al consultar.
+- **Por qué:** al crear, la petición está bien escrita y lo que no es válido es el dato.
+- **Consecuencias y trade-offs:** estas solicitudes no se guardan, porque no hay a quién asociarlas.
+- **Dónde se ve:** `ManejadorErrores`.
+
+### D-14 Paginación sin total
+- **Tema:** rendimiento
+- **Contexto:** el historial debe responder en menos de 300 ms con 5,4 millones de autorizaciones.
+- **Alternativas consideradas:**
+  - Incluir el total: es más completo, pero exige otra consulta para contar.
+- **Decisión:** página y tamaño, con un máximo de 100, e indicar si hay más resultados.
+- **Por qué:** evita el conteo y limita cuánto puede pedir una sola petición.
+- **Consecuencias y trade-offs:** el cliente no sabe cuántas páginas hay en total.
+- **Dónde se ve:** `ConsultaAutorizaciones` y `PaginaHistorial`.
+
+### D-15 201 también para las solicitudes rechazadas
+- **Tema:** diseño
+- **Contexto:** los rechazos también se guardan y tienen id.
+- **Alternativas consideradas:**
+  - 422 si se rechaza: se nota en el código HTTP, pero parece un error de la petición.
+- **Decisión:** responder 201 siempre que se guarde una decisión.
+- **Por qué:** el rechazo es un resultado del negocio, no un error.
+- **Consecuencias y trade-offs:** el cliente debe leer `estado` para conocer la decisión.
+- **Dónde se ve:** `AutorizacionController`.
 
 ## Lo que dejé fuera y por qué
 
